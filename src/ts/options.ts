@@ -55,6 +55,10 @@ const handleEvent = function (e: any) {
                     (items.settings.scroll as any)[e.target.name] =
                         e.target[e.target.selectedIndex].value;
                     break;
+                case "excludedSites":
+                    items.settings.excludedSites = e.target.value;
+                    break;
+
             }
             StorageLocal.set(items);
         });
@@ -83,6 +87,9 @@ const onLoad = function (items: ItemObject) {
     form.milliseconds.value = marker.milliseconds;
     form.color.value = marker.color;
     form.size.value = marker.size;
+
+    // excludedSites
+    form.excludedSites.value = items.settings.excludedSites;
 
     const indexOf = function (name: string, options: any): number {
         const l = options.length;

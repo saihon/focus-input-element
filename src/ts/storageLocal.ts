@@ -18,6 +18,8 @@ export class ItemObject {
         nearest: boolean;
         // Automatically focus the first input element when the page loads.
         autofocus: boolean;
+        // Exclude some sites from auto focus feature
+        excludedSites: string;
         // If text is there when focused, select all it.
         selectAll: boolean;
         // Marker options
@@ -40,6 +42,7 @@ export class ItemObject {
         },
         nearest: true,
         autofocus: false,
+        excludedSites: '',
         selectAll: true,
         marker: {
             milliseconds: 700,
