@@ -21,7 +21,7 @@
     "typescript": "5.5.3",
     "web-ext": "8.2.0",
     "webpack": "5.92.1",
-    "webpack-cli": "5.1.4"
+    "webpack-cli": "^7.3.1"
   },
   "dependencies": {
     "mousetrap": "^1.6.5",
