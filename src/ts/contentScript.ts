@@ -8,36 +8,62 @@ import { FocusableElement } from "./focusableElement";
 import { Focus, FocusOptions } from "./focus";
 import { Finder } from "./finder";
 
+// Convert the path part of a match pattern (e.g. "/hello/*") to a RegExp.
+function pathPatternToRegExp(path: string): RegExp {
+    const escaped = path
+        .replace(/[.+?^${}()|[\]\\]/g, "\\$&") // escape regex special characters
+        .replace(/\*/g, ".*"); // "*" matches any string
+    return new RegExp("^" + escaped + "$");
+}
+
+// Check whether a single match pattern matches the given URL.
+function matchesPattern(pattern: string, page: URL): boolean {
+    const isWebScheme = page.protocol === "http:" || page.protocol === "https:";
+
+    // <scheme>://<host><path>
+    const m = /^(\*|https?):\/\/([^/]+)(\/.*)$/i.exec(pattern);
+    if (!m) return false; // invalid patterns never match
+
+    const scheme = m[1].toLowerCase();
+    const hostPat = m[2].toLowerCase().replace(/:(\d+|\*)$/, ""); // ignore port
+    const pathPat = m[3];
+
+    // scheme: "*" matches both http and https
+    if (scheme === "*") {
+        if (!isWebScheme) return false;
+    } else if (page.protocol !== scheme + ":") {
+        return false;
+    }
+
+    // host: "*", "*.example.com", or "example.com"
+    const host = page.hostname;
+    if (hostPat === "*") {
+        // any host
+    } else if (hostPat.startsWith("*.")) {
+        const base = hostPat.slice(2);
+        // matches example.com itself and all of its subdomains
+        if (host !== base && !host.endsWith("." + base)) return false;
+    } else if (host !== hostPat) {
+        return false;
+    }
+
+    // path: matched against pathname + query string (the #fragment is ignored)
+    return pathPatternToRegExp(pathPat).test(page.pathname + page.search);
+}
+
 function isExcludedSite(url: string, excludedSites: string): boolean {
     if (!excludedSites) return false;
     let page: URL;
     try {
         page = new URL(url);
     } catch {
-        return false; // about:*, moz-extension:*, etc. — never matches
+        return false; // about:*, moz-extension:*, etc. never match
     }
-    const host = page.hostname;
 
     return excludedSites.split(/\r?\n/).some((raw) => {
-        const p = raw.trim().toLowerCase();
-        if (!p || p.startsWith("#")) return false;
-
-        // "https://github.com/org/repo" → same origin + path prefix
-        if (p.startsWith("http://") || p.startsWith("https://")) {
-            try {
-                const pat = new URL(p);
-                return pat.origin === page.origin &&
-                       page.pathname.startsWith(pat.pathname);
-            } catch {
-                return false;
-            }
-        }
-
-        // "*.github.com" → subdomains
-        if (p.startsWith("*.")) return host.endsWith(p.slice(1));
-
-        // "github.com" → exact host or any subdomain (www.github.com, …)
-        return host === p || host.endsWith("." + p);
+        const p = raw.trim();
+        if (!p || p.startsWith("#")) return false; // skip empty lines and comments
+        return matchesPattern(p, page);
     });
 }
 
